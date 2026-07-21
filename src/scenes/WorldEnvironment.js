@@ -104,12 +104,37 @@ export class WorldEnvironment {
     this.group.add(this.wavePlane);
   }
 
-  update(time) {
+  update(time, hoveredCardPos = null) {
     if (this.particles) {
-      this.particles.rotation.y = time * 0.015;
+      this.particles.rotation.y = time * 0.012;
+
+      const pos = this.particles.geometry.attributes.position;
+      
+      // Vector distance particle deflection based on hovered card position
+      if (hoveredCardPos) {
+        for (let i = 0; i < this.particleCount; i++) {
+          const px = pos.getX(i);
+          const py = pos.getY(i);
+          const pz = pos.getZ(i);
+
+          const dx = px - hoveredCardPos.x;
+          const dy = py - hoveredCardPos.y;
+          const dz = pz - hoveredCardPos.z;
+          const dist = Math.hypot(dx, dy, dz);
+
+          if (dist < 6.0) {
+            // Apply slight push-away force vector
+            const force = (6.0 - dist) * 0.015;
+            pos.setX(i, px + dx * force);
+            pos.setY(i, py + dy * force);
+            pos.setZ(i, pz + dz * force);
+          }
+        }
+        pos.needsUpdate = true;
+      }
     }
     if (this.volumetricCone) {
-      this.volumetricCone.rotation.y = time * 0.05;
+      this.volumetricCone.rotation.y = time * 0.03;
     }
     if (this.wavePlane) {
       const pos = this.wavePlane.geometry.attributes.position;

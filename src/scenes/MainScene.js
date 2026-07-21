@@ -76,6 +76,11 @@ export class MainScene {
     const dirLight2 = new THREE.DirectionalLight(0xB9D8FF, 0.8);
     dirLight2.position.set(-15, -10, -15);
     this.scene.add(dirLight2);
+
+    // AAA Premium Cursor Light tracking mouse movement
+    this.cursorLight = new THREE.PointLight(0x6EA8FF, 5.0, 15);
+    this.cursorLight.position.set(0, 0, 10);
+    this.scene.add(this.cursorLight);
   }
 
   initComponents() {
@@ -187,6 +192,9 @@ export class MainScene {
       duration: 1.4,
       ease: "power3.inOut",
       onComplete: () => {
+        if (this.orbitCards) {
+          this.orbitCards.addHologram(cardMesh);
+        }
         if (this.onSelectMember) {
           this.onSelectMember(cardMesh.userData.member);
         }
@@ -199,6 +207,10 @@ export class MainScene {
 
     audioEngine.playClickSound();
     const card = this.selectedCard;
+
+    if (this.orbitCards) {
+      this.orbitCards.removeHologram(card);
+    }
 
     gsap.to(this.camera.position, {
       x: this.cameraDefaultPos.x,
@@ -337,10 +349,25 @@ export class MainScene {
 
     this.currentScrollOffset += (this.targetScrollOffset - this.currentScrollOffset) * 0.05;
 
+    // Update 3D components
     if (this.centralSphere) this.centralSphere.update(time);
-    if (this.environment) this.environment.update(time);
+    if (this.environment) {
+      const hoveredPos = this.hoveredCard ? this.hoveredCard.position : null;
+      this.environment.update(time, hoveredPos);
+    }
     if (this.orbitCards) this.orbitCards.update(time, this.currentScrollOffset);
 
+    // Track Cursor Light position
+    if (this.cursorLight && !this.orbitCards.isUnityState && this.mouse.x !== -999) {
+      const vector = new THREE.Vector3(this.mouse.x, this.mouse.y, 0.5);
+      vector.unproject(this.camera);
+      const dir = vector.sub(this.camera.position).normalize();
+      const distance = (10 - this.camera.position.z) / dir.z;
+      const pos3d = this.camera.position.clone().add(dir.multiplyScalar(distance));
+      this.cursorLight.position.copy(pos3d);
+    }
+
+    // Raycast hover check if no card is currently selected and not in unity mode
     if (!this.selectedCard && !this.orbitCards.isUnityState && this.orbitCards) {
       this.raycaster.setFromCamera(this.mouse, this.camera);
       const intersects = this.raycaster.intersectObjects(this.orbitCards.cardMeshes, false);
@@ -348,13 +375,52 @@ export class MainScene {
       if (intersects.length > 0) {
         const firstHit = intersects[0].object;
         if (this.hoveredCard !== firstHit) {
-          if (this.hoveredCard) this.orbitCards.setHoverState(this.hoveredCard, false);
+          if (this.hoveredCard) {
+            const oldCard = this.hoveredCard;
+            const oldAngle = oldCard.userData.baseAngle + this.currentScrollOffset;
+            gsap.to(oldCard.rotation, {
+              x: 0,
+              y: oldAngle + Math.PI,
+              z: 0,
+              duration: 0.5,
+              ease: "power2.out",
+              overwrite: "auto"
+            });
+            this.orbitCards.setHoverState(oldCard, false);
+          }
           this.hoveredCard = firstHit;
           this.orbitCards.setHoverState(this.hoveredCard, true);
           document.body.style.cursor = 'pointer';
           audioEngine.playHoverSound();
         }
+
+        // Apply interactive physical tilt based on intersection coordinates
+        const hitPoint = intersects[0].point.clone();
+        firstHit.worldToLocal(hitPoint);
+
+        const localX = hitPoint.x / 1.6;
+        const localY = hitPoint.y / 2.27;
+
+        gsap.to(firstHit.rotation, {
+          x: -localY * 0.45,
+          y: firstHit.userData.baseAngle + this.currentScrollOffset + Math.PI + (localX * 0.45),
+          duration: 0.35,
+          ease: "power2.out",
+          overwrite: "auto"
+        });
+
       } else if (this.hoveredCard) {
+        const card = this.hoveredCard;
+        const angle = card.userData.baseAngle + this.currentScrollOffset;
+        gsap.to(card.rotation, {
+          x: 0,
+          y: angle + Math.PI,
+          z: 0,
+          duration: 0.5,
+          ease: "power2.out",
+          overwrite: "auto"
+        });
+
         this.orbitCards.setHoverState(this.hoveredCard, false);
         this.hoveredCard = null;
         document.body.style.cursor = 'default';

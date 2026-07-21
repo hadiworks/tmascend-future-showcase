@@ -117,6 +117,16 @@ export class OrbitCards {
         const hoverY = Math.sin(time * 2.0 + i) * 0.15;
         cardMesh.position.y += hoverY * 0.02;
       });
+
+      // Update laser beam endpoints as cards move
+      if (this.lasers) {
+        this.lasers.forEach(line => {
+          const card = line.userData.cardMesh;
+          const posAttr = line.geometry.attributes.position;
+          posAttr.setXYZ(1, card.position.x, card.position.y, card.position.z);
+          posAttr.needsUpdate = true;
+        });
+      }
       return;
     }
 
@@ -134,6 +144,16 @@ export class OrbitCards {
         const tiltZ = Math.cos(time * 4) * 0.08;
         cardMesh.rotation.x += tiltX;
         cardMesh.rotation.z += tiltZ;
+      }
+
+      // Rotate hologram if it exists
+      const holo = cardMesh.getObjectByName("hologram");
+      if (holo) {
+        holo.rotation.y = time * 0.9;
+        const shieldRing = holo.getObjectByName("shieldRing");
+        if (shieldRing) shieldRing.rotation.z = -time * 1.8;
+        const cubeGroup = holo.getObjectByName("cubeGroup");
+        if (cubeGroup) cubeGroup.rotation.x = time * 0.7;
       }
     });
   }
@@ -159,13 +179,227 @@ export class OrbitCards {
   }
 
   /**
+   * Laser Energy Beam Generators
+   */
+  createLasers() {
+    this.destroyLasers();
+    this.lasers = [];
+
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0x6EA8FF,
+      transparent: true,
+      opacity: 0.0
+    });
+
+    this.cardMeshes.forEach(card => {
+      const points = [];
+      points.push(new THREE.Vector3(0, 0, 0));
+      points.push(card.position.clone());
+
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const line = new THREE.Line(geo, lineMat);
+      line.userData = { cardMesh: card };
+
+      this.lasers.push(line);
+      this.cardsGroup.add(line);
+
+      gsap.to(line.material, {
+        opacity: 0.65,
+        duration: 1.4,
+        ease: "power2.out"
+      });
+    });
+  }
+
+  destroyLasers() {
+    if (this.lasers) {
+      this.lasers.forEach(line => {
+        if (line.material) {
+          gsap.to(line.material, {
+            opacity: 0.0,
+            duration: 0.6,
+            onComplete: () => {
+              this.cardsGroup.remove(line);
+              if (line.geometry) line.geometry.dispose();
+            }
+          });
+        }
+      });
+      this.lasers = null;
+    }
+  }
+
+  /**
+   * Procedural Holographic Projection Generators
+   */
+  createHologram(member) {
+    const group = new THREE.Group();
+    group.name = "hologram";
+    group.position.set(0, 2.6, 0.15); // Projected above the Liquid Glass card
+    group.scale.set(0.001, 0.001, 0.001);
+
+    const course = member.course.toLowerCase();
+    const vision = member.vision.toLowerCase();
+
+    if (course.includes('ai') || course.includes('ml') || vision.includes('machine learning')) {
+      // AI / Machine Learning: Procedural 3D Neural Net
+      const nodeCount = 8;
+      const nodes = [];
+      const nodeMat = new THREE.MeshBasicMaterial({ color: 0x6EA8FF, transparent: true, opacity: 0.9 });
+      const nodeGeo = new THREE.SphereGeometry(0.1, 8, 8);
+
+      for (let i = 0; i < nodeCount; i++) {
+        const mesh = new THREE.Mesh(nodeGeo, nodeMat);
+        mesh.position.set(
+          (Math.random() - 0.5) * 1.5,
+          (Math.random() - 0.5) * 1.5,
+          (Math.random() - 0.5) * 0.7
+        );
+        group.add(mesh);
+        nodes.push(mesh.position);
+      }
+
+      // Create connecting lines
+      const linePositions = [];
+      for (let i = 0; i < nodeCount; i++) {
+        for (let j = i + 1; j < nodeCount; j++) {
+          if (Math.random() > 0.4) {
+            linePositions.push(nodes[i].x, nodes[i].y, nodes[i].z);
+            linePositions.push(nodes[j].x, nodes[j].y, nodes[j].z);
+          }
+        }
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xB9D8FF, transparent: true, opacity: 0.5 });
+      const lines = new THREE.LineSegments(lineGeo, lineMat);
+      group.add(lines);
+
+    } else if (course.includes('cyber') || vision.includes('security')) {
+      // Cyber Security: Energy Vector Shield
+      const shieldGeo = new THREE.SphereGeometry(0.8, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      const shieldMat = new THREE.MeshBasicMaterial({
+        color: 0x6EA8FF,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.6
+      });
+      const shield = new THREE.Mesh(shieldGeo, shieldMat);
+      shield.rotation.x = Math.PI / 2;
+      group.add(shield);
+
+      const ringGeo = new THREE.TorusGeometry(0.85, 0.02, 8, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xB9D8FF, transparent: true, opacity: 0.85 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.name = "shieldRing";
+      group.add(ring);
+
+    } else if (vision.includes('startup') || vision.includes('entrepreneur') || course.includes('logistics')) {
+      // Startup & Logistics: Soaring Rocket / Stellar Path Constellation
+      const starCount = 6;
+      const stars = [];
+      const starGeo = new THREE.SphereGeometry(0.08, 8, 8);
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.95 });
+
+      for (let i = 0; i < starCount; i++) {
+        const star = new THREE.Mesh(starGeo, starMat);
+        const angle = (i / starCount) * Math.PI * 2;
+        star.position.set(
+          Math.cos(angle) * 0.7,
+          Math.sin(angle) * 0.7 + (Math.random() - 0.5) * 0.3,
+          (Math.random() - 0.5) * 0.25
+        );
+        group.add(star);
+        stars.push(star.position);
+      }
+
+      const linePositions = [];
+      for (let i = 0; i < starCount; i++) {
+        const next = (i + 1) % starCount;
+        linePositions.push(stars[i].x, stars[i].y, stars[i].z);
+        linePositions.push(stars[next].x, stars[next].y, stars[next].z);
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x6EA8FF, transparent: true, opacity: 0.5 });
+      const lines = new THREE.LineSegments(lineGeo, lineMat);
+      group.add(lines);
+
+    } else {
+      // Software Developer / BCA: Rotating Code Cube
+      const cubeGroup = new THREE.Group();
+      cubeGroup.name = "cubeGroup";
+      const boxGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+      const boxMat = new THREE.MeshBasicMaterial({
+        color: 0x6EA8FF,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.7
+      });
+      const box = new THREE.Mesh(boxGeo, boxMat);
+      cubeGroup.add(box);
+
+      const orbitGeo = new THREE.BufferGeometry();
+      const orbitPositions = [];
+      for (let i = 0; i < 15; i++) {
+        orbitPositions.push(
+          (Math.random() - 0.5) * 1.6,
+          (Math.random() - 0.5) * 1.6,
+          (Math.random() - 0.5) * 1.6
+        );
+      }
+      orbitGeo.setAttribute('position', new THREE.Float32BufferAttribute(orbitPositions, 3));
+      const pointMat = new THREE.PointsMaterial({ color: 0xB9D8FF, size: 0.08, transparent: true, opacity: 0.8 });
+      const points = new THREE.Points(orbitGeo, pointMat);
+      cubeGroup.add(points);
+      group.add(cubeGroup);
+    }
+
+    return group;
+  }
+
+  addHologram(cardMesh) {
+    const oldHolo = cardMesh.getObjectByName("hologram");
+    if (oldHolo) cardMesh.remove(oldHolo);
+
+    const holo = this.createHologram(cardMesh.userData.member);
+    cardMesh.add(holo);
+
+    gsap.to(holo.scale, {
+      x: 1.0,
+      y: 1.0,
+      z: 1.0,
+      duration: 1.0,
+      ease: "elastic.out(1, 0.75)"
+    });
+  }
+
+  removeHologram(cardMesh) {
+    const holo = cardMesh.getObjectByName("hologram");
+    if (holo) {
+      gsap.to(holo.scale, {
+        x: 0.001,
+        y: 0.001,
+        z: 0.001,
+        duration: 0.35,
+        ease: "power2.in",
+        onComplete: () => {
+          cardMesh.remove(holo);
+        }
+      });
+    }
+  }
+
+  /**
    * Booming Ascent Transition: Cards burst upward/outward into a floating 3D node formation
    */
   triggerUnityFormation(callback) {
     this.isUnityState = true;
     const count = this.cardMeshes.length;
 
-    // Node target positions forming an explosive ascending 3D arch ("ASCEND")
+    // Create glowing laser energy beams connecting cards to center
+    this.createLasers();
+
     const nodePositions = [
       { x: -15, y: 7, z: -2, rotY: 0.3 },   // A
       { x: -11, y: 11, z: 2, rotY: 0.2 },   // S
@@ -230,6 +464,8 @@ export class OrbitCards {
 
   resetFromUnity() {
     this.isUnityState = false;
+    this.destroyLasers();
+
     this.cardMeshes.forEach((cardMesh, i) => {
       cardMesh.userData.isSelected = false;
       cardMesh.userData.isHovered = false;

@@ -22,7 +22,7 @@ export class AudioEngine {
 
       // Master Mute / Volume node
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.4, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.25, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
 
       this.startAmbient();
@@ -200,7 +200,7 @@ export class AudioEngine {
     this.isMuted = !this.isMuted;
     localStorage.setItem('ascend_muted', this.isMuted.toString());
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.4, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.25, this.ctx.currentTime);
     }
     return this.isMuted;
   }

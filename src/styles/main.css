@@ -54,3 +54,73 @@ button:focus-visible, a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Custom Apple-style Cursor */
+@media (hover: hover) and (pointer: fine) {
+  html, body, button, a, .hud-btn {
+    cursor: none !important;
+  }
+  
+  .custom-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    pointer-events: none;
+    z-index: 9999;
+    display: block;
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+  
+  .cursor-dot {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(110, 168, 255, 0.8);
+    transition: transform 0.15s ease;
+  }
+  
+  .cursor-ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background-color: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(1px);
+    -webkit-backdrop-filter: blur(1px);
+    box-shadow: 0 0 12px rgba(110, 168, 255, 0.15);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                width 0.3s, height 0.3s, margin 0.3s,
+                border-color 0.3s, background-color 0.3s;
+  }
+  
+  .custom-cursor.hovering .cursor-ring {
+    width: 52px;
+    height: 52px;
+    margin: -10px 0 0 -10px;
+    border-color: rgba(110, 168, 255, 0.8);
+    background-color: rgba(110, 168, 255, 0.08);
+    box-shadow: 0 0 20px rgba(110, 168, 255, 0.4);
+  }
+
+  .custom-cursor.hovering .cursor-dot {
+    transform: scale(1.5);
+    background-color: #6EA8FF;
+  }
+}
+
+@media (hover: none) or (pointer: coarse) {
+  .custom-cursor {
+    display: none !important;
+  }
+}

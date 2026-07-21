@@ -10,6 +10,7 @@ import { Loader } from './components/Loader.js';
 import { ProfileModal } from './components/ProfileModal.js';
 import { HUDControls } from './components/HUDControls.js';
 import { EndingScreen } from './components/EndingScreen.js';
+import { Cursor } from './utils/Cursor.js';
 
 class AscendApp {
   constructor() {
@@ -19,6 +20,9 @@ class AscendApp {
     this.exploredCount = 0;
     this.exploredMembers = new Set();
     this.unityTimeout = null;
+
+    // Initialize custom cursor
+    this.cursor = new Cursor();
 
     this.init();
   }
