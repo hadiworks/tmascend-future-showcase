@@ -98,73 +98,116 @@ export class MainScene {
   bindEvents() {
     window.addEventListener('resize', this.onWindowResize.bind(this));
     window.addEventListener('pointermove', this.onPointerMove.bind(this));
-    window.addEventListener('pointerdown', this.onPointerDown.bind(this));
     window.addEventListener('wheel', this.onWheelScroll.bind(this), { passive: true });
 
-    // Touch support (Drag, Swipe, Snapping, Double Tap)
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let touchStartTime = 0;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
     this.lastTapTime = 0;
 
-    window.addEventListener('touchstart', (e) => {
+    window.addEventListener('pointerdown', (e) => {
       if (e.target && e.target.tagName !== 'CANVAS') return;
-      if (e.touches.length > 0) {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-        touchStartTime = performance.now();
+      audioEngine.init();
+      startX = e.clientX;
+      startY = e.clientY;
+      startTime = performance.now();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.target && e.target.tagName !== 'CANVAS') return;
+
+      // Enable drag to spin orbit when pointer is pressed
+      if (e.buttons > 0 && !this.selectedCard && !this.orbitCards.isUnityState) {
+        const deltaX = startX - e.clientX;
+        startX = e.clientX;
+        this.targetScrollOffset += deltaX * 0.005;
       }
     }, { passive: true });
 
-    window.addEventListener('touchmove', (e) => {
+    window.addEventListener('pointerup', (e) => {
       if (e.target && e.target.tagName !== 'CANVAS') return;
-      if (e.touches.length > 0) {
-        const deltaX = touchStartX - e.touches[0].clientX;
-        touchStartX = e.touches[0].clientX;
-        
-        // Horizontal drag rotates the orbit smoothly
-        if (!this.selectedCard && !this.orbitCards.isUnityState) {
-          this.targetScrollOffset += deltaX * 0.006;
+
+      const deltaX = Math.abs(e.clientX - startX);
+      const deltaY = Math.abs(e.clientY - startY);
+      const duration = performance.now() - startTime;
+
+      // Double tap reset check
+      if (duration < 250 && deltaX < 8 && deltaY < 8) {
+        const now = performance.now();
+        if (now - this.lastTapTime < 300) {
+          this.resetFromUnity();
+          this.lastTapTime = 0;
+          return;
         }
+        this.lastTapTime = now;
       }
-    }, { passive: true });
 
-    window.addEventListener('touchend', (e) => {
-      if (e.target && e.target.tagName !== 'CANVAS') return;
-      if (e.changedTouches.length > 0) {
-        const deltaX = e.changedTouches[0].clientX - touchStartX;
-        const deltaY = e.changedTouches[0].clientY - touchStartY;
-        const duration = performance.now() - touchStartTime;
+      // Mobile Swipe Snapping
+      if (this.deviceSettings.isMobile || this.deviceSettings.isTablet) {
+        const deltaXSigned = e.clientX - startX;
+        const deltaYSigned = e.clientY - startY;
 
-        // Double Tap detection to reset camera
-        if (duration < 250 && Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
-          const now = performance.now();
-          if (now - this.lastTapTime < 300) {
-            this.resetFromUnity();
-            this.lastTapTime = 0;
-            return;
-          }
-          this.lastTapTime = now;
-        }
-
-        // Swipe Left/Right Snapping mechanics
-        if (!this.selectedCard && !this.orbitCards.isUnityState) {
+        if (Math.abs(deltaXSigned) > 35 && Math.abs(deltaYSigned) < 40 && duration < 300) {
           const count = this.members.length;
           const step = (Math.PI * 2) / count;
 
-          if (Math.abs(deltaX) > 30 && Math.abs(deltaY) < 40 && duration < 300) {
-            if (deltaX > 0) {
-              this.targetScrollOffset += step; // Swipe Left
-            } else {
-              this.targetScrollOffset -= step; // Swipe Right
-            }
+          if (deltaXSigned > 0) {
+            this.targetScrollOffset += step;
+          } else {
+            this.targetScrollOffset -= step;
           }
-          // Auto snap targetScrollOffset to exact step increments
           this.targetScrollOffset = Math.round(this.targetScrollOffset / step) * step;
           audioEngine.playHoverSound();
+          return;
         }
       }
-    }, { passive: true });
+
+      // Drag vs Tap filter threshold (6px)
+      if (deltaX < 6 && deltaY < 6) {
+        this.handleCanvasClick(e.clientX, e.clientY);
+      } else {
+        // Auto snap orbit rotation on drag release
+        if (!this.selectedCard && !this.orbitCards.isUnityState) {
+          const count = this.members.length;
+          const step = (Math.PI * 2) / count;
+          this.targetScrollOffset = Math.round(this.targetScrollOffset / step) * step;
+        }
+      }
+    });
+  }
+
+  handleCanvasClick(clientX, clientY) {
+    if (this.orbitCards.isUnityState) return;
+
+    // Resolve click coordinates immediately
+    this.mouse.x = (clientX / window.innerWidth) * 2 - 1;
+    this.mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+    const intersects = this.raycaster.intersectObjects(this.orbitCards.cardMeshes, false);
+
+    if (intersects.length > 0) {
+      const clickedCard = intersects[0].object;
+
+      if (this.selectedCard) {
+        if (this.selectedCard !== clickedCard) {
+          // Switch cards smoothly
+          this.deselectCard();
+          setTimeout(() => {
+            if (!this.selectedCard && !this.orbitCards.isUnityState) {
+              this.selectCard(clickedCard);
+            }
+          }, 1300);
+        }
+      } else {
+        this.selectCard(clickedCard);
+      }
+    } else {
+      // Clicked outside - dismiss active card
+      if (this.selectedCard) {
+        this.deselectCard();
+      }
+    }
   }
 
   onWindowResize() {
@@ -217,14 +260,7 @@ export class MainScene {
     }
   }
 
-  onPointerDown(e) {
-    if (e.target && e.target.tagName !== 'CANVAS') return;
-    audioEngine.init();
 
-    if (this.hoveredCard && !this.selectedCard && !this.orbitCards.isUnityState) {
-      this.selectCard(this.hoveredCard);
-    }
-  }
 
   onWheelScroll(e) {
     if (e.target && e.target.tagName !== 'CANVAS') return;
@@ -238,6 +274,7 @@ export class MainScene {
     cardMesh.userData.isSelected = true;
 
     audioEngine.playClickSound();
+    audioEngine.playTransitionSound();
 
     const cardPos = cardMesh.position.clone();
     const targetCamPos = cardPos.clone().add(cardMesh.getWorldDirection(new THREE.Vector3()).multiplyScalar(6.5));
@@ -315,29 +352,31 @@ export class MainScene {
     this.selectedCard = null;
     document.body.style.cursor = 'default';
 
-    // Play Booming Ascent SFX
-    audioEngine.playUnityBoomSound();
+    // 1. Orbit slows, cards converge
+    this.orbitCards.triggerUnityFormation(() => {
+      // 2. Silent pause of 1.0s for dramatic effect
+      setTimeout(() => {
+        // 3. Trigger cinematic shockwave pulse, bass boom & flash
+        this.triggerShockwaveAnimation();
 
-    // Trigger Node Ascension in OrbitCards
-    this.orbitCards.triggerUnityFormation(onComplete);
-
-    // 1. Brief Camera Punch-In then Dramatic Booming Pullback
-    gsap.to(this.camera.position, {
-      z: 19,
-      duration: 0.35,
-      ease: "power2.in",
-      onComplete: () => {
+        // 4. Camera slowly pulls backward during pulse expansion
         gsap.to(this.camera.position, {
           x: 0,
-          y: 14,
-          z: 42,
-          duration: 1.8,
-          ease: "expo.out"
+          y: 8,
+          z: 50,
+          duration: 3.8,
+          ease: "power2.out"
         });
-      }
+
+        // 5. Fade in the final text overlay
+        setTimeout(() => {
+          if (onComplete) onComplete();
+        }, 1400);
+
+      }, 1000);
     });
 
-    // FOV Speed Zoom Effect
+    // FOV Speed zoom distortion effect
     const fovObj = { fov: 45 };
     gsap.to(fovObj, {
       fov: 62,
@@ -361,7 +400,7 @@ export class MainScene {
     });
 
     const dummyCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
-    dummyCam.position.set(0, 14, 42);
+    dummyCam.position.set(0, 8, 50);
     dummyCam.lookAt(0, 4, 0);
 
     gsap.to(this.camera.rotation, {
@@ -371,6 +410,83 @@ export class MainScene {
       duration: 2.0,
       ease: "power3.inOut"
     });
+  }
+
+  createShockwave() {
+    const ringGeo = new THREE.RingGeometry(0.1, 0.5, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x6EA8FF,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending
+    });
+    this.shockwave = new THREE.Mesh(ringGeo, ringMat);
+    this.shockwave.rotation.x = Math.PI / 2;
+    this.shockwave.position.set(0, 0, 0);
+    this.scene.add(this.shockwave);
+  }
+
+  triggerShockwaveAnimation() {
+    this.createShockwave();
+
+    this.shockwave.scale.set(1, 1, 1);
+    this.shockwave.material.opacity = 0.95;
+
+    // Illuminate environment by flashing point light intensity
+    if (this.cursorLight) {
+      gsap.to(this.cursorLight, {
+        intensity: 28,
+        duration: 0.2,
+        yoyo: true,
+        repeat: 1,
+        ease: "power2.out"
+      });
+    }
+
+    // Play booming sub-bass sweep (100% volume)
+    audioEngine.playEndingBoomSound();
+
+    // Expand shockwave mesh ring
+    gsap.to(this.shockwave.scale, {
+      x: 110,
+      y: 110,
+      z: 110,
+      duration: 3.0,
+      ease: "expo.out"
+    });
+
+    gsap.to(this.shockwave.material, {
+      opacity: 0.0,
+      duration: 2.7,
+      ease: "power2.out",
+      onComplete: () => {
+        this.scene.remove(this.shockwave);
+        this.shockwave.geometry.dispose();
+        this.shockwave = null;
+      }
+    });
+
+    // Shockwave pushes ambient star particles away
+    if (this.environment && this.environment.particles) {
+      const pos = this.environment.particles.geometry.attributes.position;
+      const count = this.environment.particleCount;
+
+      for (let i = 0; i < count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+
+        const dist = Math.hypot(px, py, pz);
+        if (dist < 35) {
+          const force = (35 - dist) * 0.5;
+          pos.setX(i, px + (px / (dist || 1)) * force);
+          pos.setY(i, py + (py / (dist || 1)) * force);
+          pos.setZ(i, pz + (pz / (dist || 1)) * force);
+        }
+      }
+      pos.needsUpdate = true;
+    }
   }
 
   resetFromUnity() {
