@@ -69,6 +69,10 @@
   border: 1px solid rgba(110, 168, 255, 0.25);
 }
 
+.profile-scroll-body {
+  width: 100%;
+}
+
 .profile-name {
   font-family: var(--font-heading);
   font-size: 2.5rem;
@@ -226,58 +230,108 @@
   .profile-card-content {
     width: 100%;
     max-width: 100%;
-    max-height: 82vh; /* Prevent overflow on small viewport heights */
-    overflow-y: auto; /* Internal vertical scrolling */
-    -webkit-overflow-scrolling: touch;
-    border-radius: 28px 28px 0 0;
-    padding: 32px 20px calc(24px + env(safe-area-inset-bottom, 16px)) 20px;
+    height: 86vh; /* Occupy approximately 85-90% of screen height */
+    max-height: 86vh;
+    border-radius: 32px 32px 0 0;
+    padding: 72px 20px calc(80px + env(safe-area-inset-bottom, 16px)) 20px;
     transform: translateY(100%) scale(1);
     border-bottom: none;
     border-left: none;
     border-right: none;
-    box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* Prevent parent from scrolling */
+    box-sizing: border-box;
   }
 
   #profile-modal.active .profile-card-content {
     transform: translateY(0) scale(1);
   }
 
+  .profile-scroll-body {
+    flex: 1;
+    overflow-y: auto; /* Enable internal vertical scrolling */
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
   .profile-name {
-    font-size: clamp(1.6rem, 6vw, 2.1rem);
+    font-size: clamp(1.5rem, 5.5vw, 1.9rem);
     word-break: break-word;
     overflow-wrap: break-word;
     line-height: 1.25;
+    margin-top: 8px;
   }
 
   .profile-course {
-    font-size: clamp(0.85rem, 3.5vw, 0.95rem);
-    margin-bottom: 18px;
+    font-size: clamp(0.85rem, 3.2vw, 0.92rem);
+    margin-bottom: 16px;
     word-break: break-word;
     overflow-wrap: break-word;
   }
 
   .profile-vision-box {
     padding: 16px 14px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .profile-vision-text {
-    font-size: clamp(1.0rem, 4vw, 1.15rem);
+    font-size: clamp(0.95rem, 3.8vw, 1.1rem);
     word-break: break-word;
     overflow-wrap: break-word;
   }
 
+  /* Fixed actions bar at the bottom of the sheet */
   .profile-actions {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(10, 18, 30, 0.6);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 16px)) 20px;
+    z-index: 90;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
     gap: 8px;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+    margin: 0 !important;
+  }
+
+  /* Fixed Back button at the top of the sheet */
+  .profile-card-content .btn-back {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    left: auto;
+    width: auto;
+    min-width: 0;
+    z-index: 100;
+    margin: 0 !important;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-size: 0.8rem;
   }
 
   .btn-glass {
     flex: 1;
-    min-width: 110px;
-    padding: 12px 14px;
-    font-size: clamp(0.75rem, 3vw, 0.85rem);
+    min-width: 90px;
+    padding: 10px 12px;
+    font-size: clamp(0.72rem, 2.8vw, 0.8rem);
     justify-content: center;
-    border-radius: 12px;
+    border-radius: 10px;
   }
 
   #hud-controls {
