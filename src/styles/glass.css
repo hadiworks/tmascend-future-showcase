@@ -230,18 +230,18 @@
   .profile-card-content {
     width: 100%;
     max-width: 100%;
-    height: 86vh; /* Occupy approximately 85-90% of screen height */
-    max-height: 86vh;
+    height: auto; /* Shrink to fit content height */
+    max-height: 88vh; /* Cap at 88vh of screen height */
+    overflow-y: auto; /* Scroll internally only when content overflows */
+    -webkit-overflow-scrolling: touch;
     border-radius: 32px 32px 0 0;
-    padding: 72px 20px calc(80px + env(safe-area-inset-bottom, 16px)) 20px;
+    padding: 32px 20px calc(24px + env(safe-area-inset-bottom, 16px)) 20px;
     transform: translateY(100%) scale(1);
     border-bottom: none;
     border-left: none;
     border-right: none;
     box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.65);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden; /* Prevent parent from scrolling */
+    display: block; /* Flow layout */
     box-sizing: border-box;
   }
 
@@ -250,13 +250,8 @@
   }
 
   .profile-scroll-body {
-    flex: 1;
-    overflow-y: auto; /* Enable internal vertical scrolling */
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    width: 100%;
+    display: block;
     text-align: center;
   }
 
@@ -265,7 +260,7 @@
     word-break: break-word;
     overflow-wrap: break-word;
     line-height: 1.25;
-    margin-top: 8px;
+    margin-top: 4px;
   }
 
   .profile-course {
@@ -288,50 +283,42 @@
     overflow-wrap: break-word;
   }
 
-  /* Fixed actions bar at the bottom of the sheet */
+  /* Natural flow buttons group */
   .profile-actions {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: rgba(10, 18, 30, 0.6);
-    backdrop-filter: blur(25px);
-    -webkit-backdrop-filter: blur(25px);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 16px)) 20px;
-    z-index: 90;
+    position: static;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-top: none;
+    padding: 0;
+    margin-top: 20px !important;
     display: flex;
-    flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
-    margin: 0 !important;
+    box-shadow: none;
   }
 
-  /* Fixed Back button at the top of the sheet */
+  /* Natural flow Back button capsule */
   .profile-card-content .btn-back {
-    position: absolute;
-    top: 16px;
-    right: 20px;
-    left: auto;
-    width: auto;
-    min-width: 0;
-    z-index: 100;
-    margin: 0 !important;
+    position: static;
+    flex: 1 1 100%; /* Spans full width for easy accessibility */
+    margin: 8px 0 0 0 !important;
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.15);
-    border-radius: 20px;
-    padding: 8px 16px;
-    font-size: 0.8rem;
+    border-radius: 12px;
   }
 
   .btn-glass {
-    flex: 1;
-    min-width: 90px;
-    padding: 10px 12px;
-    font-size: clamp(0.72rem, 2.8vw, 0.8rem);
+    flex: 1 1 45%; /* Two buttons side-by-side */
+    min-height: 48px; /* Standard 48px Apple/Android touch target */
+    padding: 12px 14px;
+    font-size: clamp(0.78rem, 3vw, 0.86rem);
     justify-content: center;
-    border-radius: 10px;
+    border-radius: 12px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
   }
 
   #hud-controls {
