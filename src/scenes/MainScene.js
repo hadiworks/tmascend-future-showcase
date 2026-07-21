@@ -61,6 +61,9 @@ export class MainScene {
     this.initComponents();
     this.bindEvents();
 
+    // Call baseline resize calculations
+    this.onWindowResize();
+
     this.clock = new THREE.Clock();
     this.animate();
   }
@@ -165,12 +168,26 @@ export class MainScene {
   }
 
   onWindowResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const aspect = window.innerWidth / window.innerHeight;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
 
     this.deviceSettings = DeviceDetect.getSettings();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(this.deviceSettings.devicePixelRatio);
+
+    // Dynamic Camera Distance calculation based on Aspect ratio
+    this.cameraDefaultPos.y = aspect < 1.0 ? 2.5 : 4.0;
+    this.cameraDefaultPos.z = aspect < 0.6 ? 24 : aspect < 1.0 ? 20 : 26;
+
+    if (!this.selectedCard) {
+      this.camera.position.copy(this.cameraDefaultPos);
+      this.camera.lookAt(0, 0, 0);
+    }
+
+    if (this.orbitCards) {
+      this.orbitCards.resize();
+    }
   }
 
   onPointerMove(e) {

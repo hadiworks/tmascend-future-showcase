@@ -15,8 +15,11 @@ export class OrbitCards {
     this.cardsGroup.name = "OrbitCardsGroup";
 
     this.cardMeshes = [];
-    this.orbitRadiusX = 12.5;
-    this.orbitRadiusZ = 10.5;
+    
+    const aspect = window.innerWidth / window.innerHeight;
+    this.orbitRadiusX = aspect < 1.0 ? 8.5 : 12.5;
+    this.orbitRadiusZ = aspect < 1.0 ? 7.5 : 10.5;
+
     this.currentOrbitAngle = 0;
     this.isUnityState = false;
 
@@ -26,6 +29,9 @@ export class OrbitCards {
   init() {
     const cardGeo = GeometryHelper.createCardMeshGeometry(3.2, 4.55, 0.25);
     const count = this.members.length;
+
+    const aspect = window.innerWidth / window.innerHeight;
+    const initialScale = aspect < 0.6 ? 0.72 : aspect < 1.0 ? 0.85 : 1.0;
 
     this.members.forEach((member, i) => {
       const texture = GeometryHelper.createCardTexture(member, i, count);
@@ -76,6 +82,8 @@ export class OrbitCards {
       nodeMesh.name = "nodeCore";
       cardMesh.add(nodeMesh);
 
+      cardMesh.scale.set(initialScale, initialScale, initialScale);
+
       // Initial Angle in Orbit
       const angle = (i / count) * Math.PI * 2;
       cardMesh.userData = {
@@ -85,7 +93,7 @@ export class OrbitCards {
         floatOffset: Math.random() * Math.PI * 2,
         isHovered: false,
         isSelected: false,
-        originalScale: new THREE.Vector3(1, 1, 1)
+        originalScale: new THREE.Vector3(initialScale, initialScale, initialScale)
       };
 
       this.updateCardPosition(cardMesh, angle, 0);
@@ -502,6 +510,20 @@ export class OrbitCards {
         duration: 1.8,
         ease: "power3.out"
       });
+    });
+  }
+
+  resize() {
+    const aspect = window.innerWidth / window.innerHeight;
+    const targetScale = aspect < 0.6 ? 0.72 : aspect < 1.0 ? 0.85 : 1.0;
+    this.orbitRadiusX = aspect < 1.0 ? 8.5 : 12.5;
+    this.orbitRadiusZ = aspect < 1.0 ? 7.5 : 10.5;
+
+    this.cardMeshes.forEach(cardMesh => {
+      if (!cardMesh.userData.isSelected) {
+        cardMesh.scale.set(targetScale, targetScale, targetScale);
+      }
+      cardMesh.userData.originalScale.set(targetScale, targetScale, targetScale);
     });
   }
 }
