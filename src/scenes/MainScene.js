@@ -30,7 +30,7 @@ export class MainScene {
       0.1,
       200
     );
-    this.cameraDefaultPos = new THREE.Vector3(0, 4, 26);
+    this.cameraDefaultPos = this.deviceSettings.isMobile ? new THREE.Vector3(0, 2.5, 18) : new THREE.Vector3(0, 4, 26);
     this.camera.position.copy(this.cameraDefaultPos);
     this.camera.lookAt(0, 0, 0);
 
@@ -98,19 +98,68 @@ export class MainScene {
     window.addEventListener('pointerdown', this.onPointerDown.bind(this));
     window.addEventListener('wheel', this.onWheelScroll.bind(this), { passive: true });
 
-    // Touch support
+    // Touch support (Drag, Swipe, Snapping, Double Tap)
+    let touchStartX = 0;
     let touchStartY = 0;
+    let touchStartTime = 0;
+    this.lastTapTime = 0;
+
     window.addEventListener('touchstart', (e) => {
       if (e.target && e.target.tagName !== 'CANVAS') return;
-      if (e.touches.length > 0) touchStartY = e.touches[0].clientY;
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = performance.now();
+      }
     }, { passive: true });
 
     window.addEventListener('touchmove', (e) => {
       if (e.target && e.target.tagName !== 'CANVAS') return;
       if (e.touches.length > 0) {
-        const deltaY = touchStartY - e.touches[0].clientY;
-        touchStartY = e.touches[0].clientY;
-        this.targetScrollOffset += deltaY * 0.003;
+        const deltaX = touchStartX - e.touches[0].clientX;
+        touchStartX = e.touches[0].clientX;
+        
+        // Horizontal drag rotates the orbit smoothly
+        if (!this.selectedCard && !this.orbitCards.isUnityState) {
+          this.targetScrollOffset += deltaX * 0.006;
+        }
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', (e) => {
+      if (e.target && e.target.tagName !== 'CANVAS') return;
+      if (e.changedTouches.length > 0) {
+        const deltaX = e.changedTouches[0].clientX - touchStartX;
+        const deltaY = e.changedTouches[0].clientY - touchStartY;
+        const duration = performance.now() - touchStartTime;
+
+        // Double Tap detection to reset camera
+        if (duration < 250 && Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) {
+          const now = performance.now();
+          if (now - this.lastTapTime < 300) {
+            this.resetFromUnity();
+            this.lastTapTime = 0;
+            return;
+          }
+          this.lastTapTime = now;
+        }
+
+        // Swipe Left/Right Snapping mechanics
+        if (!this.selectedCard && !this.orbitCards.isUnityState) {
+          const count = this.members.length;
+          const step = (Math.PI * 2) / count;
+
+          if (Math.abs(deltaX) > 30 && Math.abs(deltaY) < 40 && duration < 300) {
+            if (deltaX > 0) {
+              this.targetScrollOffset += step; // Swipe Left
+            } else {
+              this.targetScrollOffset -= step; // Swipe Right
+            }
+          }
+          // Auto snap targetScrollOffset to exact step increments
+          this.targetScrollOffset = Math.round(this.targetScrollOffset / step) * step;
+          audioEngine.playHoverSound();
+        }
       }
     }, { passive: true });
   }
