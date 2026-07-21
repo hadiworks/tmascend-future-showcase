@@ -142,21 +142,26 @@ export class MainScene {
         this.lastTapTime = now;
       }
 
-      // Mobile Swipe Snapping
+      // Mobile Swipe Snapping (Carousel Navigation)
       if (this.deviceSettings.isMobile || this.deviceSettings.isTablet) {
         const deltaXSigned = e.clientX - startX;
         const deltaYSigned = e.clientY - startY;
 
-        if (Math.abs(deltaXSigned) > 35 && Math.abs(deltaYSigned) < 40 && duration < 300) {
+        if (Math.abs(deltaXSigned) > 30 && Math.abs(deltaYSigned) < 45 && duration < 320) {
           const count = this.members.length;
           const step = (Math.PI * 2) / count;
+          
+          // Swipe Left (deltaXSigned < 0) -> rotates orbit clockwise (index increases)
+          // Swipe Right (deltaXSigned > 0) -> rotates orbit counter-clockwise (index decreases)
+          const diff = deltaXSigned < 0 ? 1 : -1;
+          const targetAngle = (Math.round(this.targetScrollOffset / step) + diff) * step;
 
-          if (deltaXSigned > 0) {
-            this.targetScrollOffset += step;
-          } else {
-            this.targetScrollOffset -= step;
-          }
-          this.targetScrollOffset = Math.round(this.targetScrollOffset / step) * step;
+          gsap.to(this, {
+            targetScrollOffset: targetAngle,
+            duration: 0.9,
+            ease: "power3.out",
+            overwrite: "auto"
+          });
           audioEngine.playHoverSound();
           return;
         }
@@ -166,11 +171,17 @@ export class MainScene {
       if (deltaX < 6 && deltaY < 6) {
         this.handleCanvasClick(e.clientX, e.clientY);
       } else {
-        // Auto snap orbit rotation on drag release
+        // Auto snap orbit rotation on drag release using GSAP
         if (!this.selectedCard && !this.orbitCards.isUnityState) {
           const count = this.members.length;
           const step = (Math.PI * 2) / count;
-          this.targetScrollOffset = Math.round(this.targetScrollOffset / step) * step;
+          const targetAngle = Math.round(this.targetScrollOffset / step) * step;
+          gsap.to(this, {
+            targetScrollOffset: targetAngle,
+            duration: 0.8,
+            ease: "power2.out",
+            overwrite: "auto"
+          });
         }
       }
     });
@@ -529,7 +540,19 @@ export class MainScene {
 
     const time = this.clock.getElapsedTime();
 
+    // Idle auto-rotation when no card is selected (only when not in Unity ending mode)
+    if (!this.selectedCard && !this.orbitCards.isUnityState) {
+      this.targetScrollOffset += 0.0006;
+    }
+
     this.currentScrollOffset += (this.targetScrollOffset - this.currentScrollOffset) * 0.05;
+
+    // Camera subtly follows the orbit layout (parallax sway effect)
+    if (!this.selectedCard && !this.orbitCards.isUnityState) {
+      const swayX = Math.sin(this.currentScrollOffset * 0.5) * 1.6;
+      this.camera.position.x = this.cameraDefaultPos.x + swayX;
+      this.camera.lookAt(0, 0, 0);
+    }
 
     // Update 3D components
     if (this.centralSphere) this.centralSphere.update(time);
