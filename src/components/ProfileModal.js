@@ -14,7 +14,6 @@ export class ProfileModal {
     this.courseElem = document.getElementById('profile-course');
     this.visionElem = document.getElementById('profile-vision');
     this.actionsContainer = document.getElementById('profile-actions');
-    this.mobileBackBtn = document.getElementById('mobile-floating-back');
 
     this.bindEvents();
   }
@@ -26,29 +25,6 @@ export class ProfileModal {
         this.close();
       }
     });
-
-    // Mobile floating back button action
-    if (this.mobileBackBtn) {
-      this.mobileBackBtn.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-      });
-      this.mobileBackBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        audioEngine.playClickSound();
-
-        // Tap scale feedback spring animation
-        gsap.to(this.mobileBackBtn, {
-          scale: 0.85,
-          duration: 0.1,
-          yoyo: true,
-          repeat: 1,
-          ease: "power2.inOut",
-          onComplete: () => {
-            this.close();
-          }
-        });
-      });
-    }
 
     // Prevent background canvas clicks when clicking inside modal
     if (this.modal) {

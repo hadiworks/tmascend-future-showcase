@@ -234,8 +234,10 @@
   .profile-card-content {
     width: 100%;
     max-width: 100%;
-    height: auto; /* Shrink to fit content */
-    max-height: 88vh; /* Cap at 88vh of screen */
+    height: auto; /* Shrink to content size */
+    max-height: 85vh; /* Cap at 85vh of screen */
+    overflow-y: auto; /* Scroll internally when content overflows */
+    -webkit-overflow-scrolling: touch;
     border-radius: 32px 32px 0 0;
     padding: 32px 20px calc(24px + env(safe-area-inset-bottom, 16px)) 20px;
     transform: translateY(100%) scale(1);
@@ -244,8 +246,6 @@
     border-right: none;
     box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.65);
     display: block; /* Flow layout */
-    position: relative;
-    overflow: visible; /* Let floating back button stick out top! */
     box-sizing: border-box;
   }
 
@@ -253,41 +253,10 @@
     transform: translateY(0) scale(1);
   }
 
-  /* Floating Back Button above the card */
-  #mobile-floating-back {
-    display: flex;
-    position: absolute;
-    top: -60px;
-    left: 20px;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    color: #FFFFFF;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4),
-                inset 0 1px 0 rgba(255, 255, 255, 0.2);
-    z-index: 2000;
-    cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    outline: none;
-  }
-
-  #mobile-floating-back:active {
-    transform: scale(0.9);
-  }
-
   .profile-scroll-body {
     width: 100%;
     display: block;
     text-align: center;
-    max-height: calc(88vh - 120px); /* Limit height to enable internal scrolling */
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
   }
 
   .profile-name {
@@ -318,7 +287,7 @@
     overflow-wrap: break-word;
   }
 
-  /* Natural flow buttons group */
+  /* Natural flow buttons group at bottom of scroll content */
   .profile-actions {
     position: static;
     background: none;
@@ -326,7 +295,7 @@
     -webkit-backdrop-filter: none;
     border-top: none;
     padding: 0;
-    margin-top: 20px !important;
+    margin-top: 24px !important;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -334,9 +303,15 @@
     box-shadow: none;
   }
 
-  /* Hide redundant inline Back button on mobile since we have the floating close button */
+  /* Natural flow Back button capsule */
   .profile-card-content .btn-back {
-    display: none !important;
+    display: flex !important; /* Restore Back button visibility */
+    position: static;
+    flex: 1 1 100%; /* Spans full width for easy accessibility */
+    margin: 8px 0 0 0 !important;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
   }
 
   .btn-glass {

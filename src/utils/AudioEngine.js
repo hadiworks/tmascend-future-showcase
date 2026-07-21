@@ -35,8 +35,10 @@ export class AudioEngine {
     if (!this.ctx || this.ambientGain) return;
 
     this.ambientGain = this.ctx.createGain();
-    // Ambient Music set at 22% level
-    this.ambientGain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+    // Ambient Music: 35% on mobile devices, 22% on desktops
+    const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    const volume = isMobile ? 0.35 : 0.22;
+    this.ambientGain.gain.setValueAtTime(volume, this.ctx.currentTime);
     this.ambientGain.connect(this.masterGain);
 
     // Warm F# minor 9 chord
