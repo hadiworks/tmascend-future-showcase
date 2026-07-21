@@ -1,0 +1,366 @@
+/**
+ * MainScene.js
+ * Primary 3D Manager initializing WebGLRenderer, Camera, Raycasting, and Scene Graph.
+ */
+
+import * as THREE from 'three';
+import gsap from 'gsap';
+import { CentralSphere } from './CentralSphere.js';
+import { WorldEnvironment } from './WorldEnvironment.js';
+import { OrbitCards } from './OrbitCards.js';
+import { DeviceDetect } from '../utils/DeviceDetect.js';
+import { audioEngine } from '../utils/AudioEngine.js';
+
+export class MainScene {
+  constructor(container, members, onSelectMember, onDeselectMember) {
+    this.container = container;
+    this.members = members;
+    this.onSelectMember = onSelectMember;
+    this.onDeselectMember = onDeselectMember;
+
+    this.deviceSettings = DeviceDetect.getSettings();
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x050505);
+    this.scene.fog = new THREE.FogExp2(0x050505, 0.018);
+
+    this.camera = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      200
+    );
+    this.cameraDefaultPos = new THREE.Vector3(0, 4, 26);
+    this.camera.position.copy(this.cameraDefaultPos);
+    this.camera.lookAt(0, 0, 0);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+      alpha: false
+    });
+
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(this.deviceSettings.devicePixelRatio);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+
+    this.container.appendChild(this.renderer.domElement);
+
+    // Raycasting
+    this.raycaster = new THREE.Raycaster();
+    this.mouse = new THREE.Vector2(-999, -999);
+    this.hoveredCard = null;
+    this.selectedCard = null;
+
+    // Scroll / Orbit navigation state
+    this.targetScrollOffset = 0;
+    this.currentScrollOffset = 0;
+
+    this.initLights();
+    this.initComponents();
+    this.bindEvents();
+
+    this.clock = new THREE.Clock();
+    this.animate();
+  }
+
+  initLights() {
+    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 0.6);
+    this.scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0x6EA8FF, 1.5);
+    dirLight1.position.set(15, 20, 15);
+    this.scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xB9D8FF, 0.8);
+    dirLight2.position.set(-15, -10, -15);
+    this.scene.add(dirLight2);
+  }
+
+  initComponents() {
+    this.environment = new WorldEnvironment(this.scene, {
+      particleCount: this.deviceSettings.particleCount
+    });
+
+    this.centralSphere = new CentralSphere(this.scene);
+    this.orbitCards = new OrbitCards(this.scene, this.members);
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', this.onWindowResize.bind(this));
+    window.addEventListener('pointermove', this.onPointerMove.bind(this));
+    window.addEventListener('pointerdown', this.onPointerDown.bind(this));
+    window.addEventListener('wheel', this.onWheelScroll.bind(this), { passive: true });
+
+    // Touch support
+    let touchStartY = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (e.target && e.target.tagName !== 'CANVAS') return;
+      if (e.touches.length > 0) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.target && e.target.tagName !== 'CANVAS') return;
+      if (e.touches.length > 0) {
+        const deltaY = touchStartY - e.touches[0].clientY;
+        touchStartY = e.touches[0].clientY;
+        this.targetScrollOffset += deltaY * 0.003;
+      }
+    }, { passive: true });
+  }
+
+  onWindowResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+
+    this.deviceSettings = DeviceDetect.getSettings();
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(this.deviceSettings.devicePixelRatio);
+  }
+
+  onPointerMove(e) {
+    if (e.target && e.target.tagName !== 'CANVAS') {
+      this.mouse.set(-999, -999);
+      if (this.hoveredCard && this.orbitCards) {
+        this.orbitCards.setHoverState(this.hoveredCard, false);
+        this.hoveredCard = null;
+        document.body.style.cursor = 'default';
+      }
+      return;
+    }
+
+    this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+    if (!this.selectedCard && !this.orbitCards.isUnityState) {
+      const tiltX = (e.clientY / window.innerHeight - 0.5) * 1.5;
+      const tiltY = (e.clientX / window.innerWidth - 0.5) * 2.5;
+
+      gsap.to(this.camera.position, {
+        x: this.cameraDefaultPos.x + tiltY,
+        y: this.cameraDefaultPos.y - tiltX,
+        duration: 1.2,
+        ease: "power2.out"
+      });
+    }
+  }
+
+  onPointerDown(e) {
+    if (e.target && e.target.tagName !== 'CANVAS') return;
+    audioEngine.init();
+
+    if (this.hoveredCard && !this.selectedCard && !this.orbitCards.isUnityState) {
+      this.selectCard(this.hoveredCard);
+    }
+  }
+
+  onWheelScroll(e) {
+    if (e.target && e.target.tagName !== 'CANVAS') return;
+    if (this.selectedCard || this.orbitCards.isUnityState) return;
+    this.targetScrollOffset += e.deltaY * 0.0015;
+  }
+
+  selectCard(cardMesh) {
+    if (this.selectedCard || this.orbitCards.isUnityState) return;
+    this.selectedCard = cardMesh;
+    cardMesh.userData.isSelected = true;
+
+    audioEngine.playClickSound();
+
+    const cardPos = cardMesh.position.clone();
+    const targetCamPos = cardPos.clone().add(cardMesh.getWorldDirection(new THREE.Vector3()).multiplyScalar(6.5));
+    targetCamPos.y += 0.2;
+
+    gsap.to(this.camera.position, {
+      x: targetCamPos.x,
+      y: targetCamPos.y,
+      z: targetCamPos.z,
+      duration: 1.4,
+      ease: "power3.inOut"
+    });
+
+    gsap.to(this.camera.rotation, {
+      x: 0,
+      y: cardMesh.rotation.y - Math.PI,
+      z: 0,
+      duration: 1.4,
+      ease: "power3.inOut",
+      onComplete: () => {
+        if (this.onSelectMember) {
+          this.onSelectMember(cardMesh.userData.member);
+        }
+      }
+    });
+  }
+
+  deselectCard() {
+    if (!this.selectedCard) return;
+
+    audioEngine.playClickSound();
+    const card = this.selectedCard;
+
+    gsap.to(this.camera.position, {
+      x: this.cameraDefaultPos.x,
+      y: this.cameraDefaultPos.y,
+      z: this.cameraDefaultPos.z,
+      duration: 1.2,
+      ease: "power3.inOut"
+    });
+
+    const dummyCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    dummyCam.position.copy(this.cameraDefaultPos);
+    dummyCam.lookAt(0, 0, 0);
+
+    gsap.to(this.camera.rotation, {
+      x: dummyCam.rotation.x,
+      y: dummyCam.rotation.y,
+      z: dummyCam.rotation.z,
+      duration: 1.2,
+      ease: "power3.inOut",
+      onComplete: () => {
+        if (card) card.userData.isSelected = false;
+        this.selectedCard = null;
+        if (this.onDeselectMember) this.onDeselectMember();
+      }
+    });
+  }
+
+  /**
+   * Booming Ascent Camera & SFX Transition
+   */
+  triggerUnityMode(onComplete) {
+    if (this.hoveredCard && this.orbitCards) {
+      this.orbitCards.setHoverState(this.hoveredCard, false);
+    }
+    this.hoveredCard = null;
+    this.selectedCard = null;
+    document.body.style.cursor = 'default';
+
+    // Play Booming Ascent SFX
+    audioEngine.playUnityBoomSound();
+
+    // Trigger Node Ascension in OrbitCards
+    this.orbitCards.triggerUnityFormation(onComplete);
+
+    // 1. Brief Camera Punch-In then Dramatic Booming Pullback
+    gsap.to(this.camera.position, {
+      z: 19,
+      duration: 0.35,
+      ease: "power2.in",
+      onComplete: () => {
+        gsap.to(this.camera.position, {
+          x: 0,
+          y: 14,
+          z: 42,
+          duration: 1.8,
+          ease: "expo.out"
+        });
+      }
+    });
+
+    // FOV Speed Zoom Effect
+    const fovObj = { fov: 45 };
+    gsap.to(fovObj, {
+      fov: 62,
+      duration: 0.8,
+      ease: "power2.out",
+      onUpdate: () => {
+        this.camera.fov = fovObj.fov;
+        this.camera.updateProjectionMatrix();
+      },
+      onComplete: () => {
+        gsap.to(fovObj, {
+          fov: 45,
+          duration: 1.0,
+          ease: "power2.inOut",
+          onUpdate: () => {
+            this.camera.fov = fovObj.fov;
+            this.camera.updateProjectionMatrix();
+          }
+        });
+      }
+    });
+
+    const dummyCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    dummyCam.position.set(0, 14, 42);
+    dummyCam.lookAt(0, 4, 0);
+
+    gsap.to(this.camera.rotation, {
+      x: dummyCam.rotation.x,
+      y: dummyCam.rotation.y,
+      z: dummyCam.rotation.z,
+      duration: 2.0,
+      ease: "power3.inOut"
+    });
+  }
+
+  resetFromUnity() {
+    if (this.hoveredCard && this.orbitCards) {
+      this.orbitCards.setHoverState(this.hoveredCard, false);
+    }
+    this.hoveredCard = null;
+    this.selectedCard = null;
+    this.mouse.set(-999, -999);
+    document.body.style.cursor = 'default';
+
+    this.camera.fov = 45;
+    this.camera.updateProjectionMatrix();
+
+    if (this.orbitCards) this.orbitCards.resetFromUnity();
+
+    gsap.to(this.camera.position, {
+      x: this.cameraDefaultPos.x,
+      y: this.cameraDefaultPos.y,
+      z: this.cameraDefaultPos.z,
+      duration: 1.8,
+      ease: "power3.inOut"
+    });
+
+    const dummyCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    dummyCam.position.copy(this.cameraDefaultPos);
+    dummyCam.lookAt(0, 0, 0);
+
+    gsap.to(this.camera.rotation, {
+      x: dummyCam.rotation.x,
+      y: dummyCam.rotation.y,
+      z: dummyCam.rotation.z,
+      duration: 1.8,
+      ease: "power3.inOut"
+    });
+  }
+
+  animate() {
+    requestAnimationFrame(this.animate.bind(this));
+
+    const time = this.clock.getElapsedTime();
+
+    this.currentScrollOffset += (this.targetScrollOffset - this.currentScrollOffset) * 0.05;
+
+    if (this.centralSphere) this.centralSphere.update(time);
+    if (this.environment) this.environment.update(time);
+    if (this.orbitCards) this.orbitCards.update(time, this.currentScrollOffset);
+
+    if (!this.selectedCard && !this.orbitCards.isUnityState && this.orbitCards) {
+      this.raycaster.setFromCamera(this.mouse, this.camera);
+      const intersects = this.raycaster.intersectObjects(this.orbitCards.cardMeshes, false);
+
+      if (intersects.length > 0) {
+        const firstHit = intersects[0].object;
+        if (this.hoveredCard !== firstHit) {
+          if (this.hoveredCard) this.orbitCards.setHoverState(this.hoveredCard, false);
+          this.hoveredCard = firstHit;
+          this.orbitCards.setHoverState(this.hoveredCard, true);
+          document.body.style.cursor = 'pointer';
+          audioEngine.playHoverSound();
+        }
+      } else if (this.hoveredCard) {
+        this.orbitCards.setHoverState(this.hoveredCard, false);
+        this.hoveredCard = null;
+        document.body.style.cursor = 'default';
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}

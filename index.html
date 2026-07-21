@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ASCEND — Premium Interactive 3D Team Experience | Mentor Engineering College</title>
+  <meta name="description" content="Different Dreams. One Destination. Experience team ASCEND from Mentor Engineering College through a cinematic Apple Liquid Glass 3D interactive web reveal.">
+  
+  <!-- Favicon & SEO -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23050505' stroke='%236EA8FF' stroke-width='6'/></svg>">
+  <meta property="og:title" content="ASCEND — Premium Interactive 3D Team Experience">
+  <meta property="og:description" content="Different Dreams. One Destination. Interactive 3D Apple Liquid Glass experience.">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/src/styles/main.css">
+  <link rel="stylesheet" href="/src/styles/glass.css">
+  <link rel="stylesheet" href="/src/styles/loader.css">
+</head>
+<body>
+
+  <!-- Three.js Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Opening Loader Curtain -->
+  <div id="opening-loader" role="region" aria-label="Loading Screen">
+    <div class="loader-content">
+      <div class="loader-ring" aria-hidden="true"></div>
+      <div id="loader-status" class="loader-status">Initializing ASCEND...</div>
+      <h1 id="loader-title" class="loader-title">ASCEND</h1>
+      <p id="loader-subtitle" class="loader-subtitle">Different Dreams. One Destination.</p>
+      <button id="btn-begin" class="btn-begin" aria-label="Begin Cinematic Experience">Begin Experience</button>
+    </div>
+  </div>
+
+  <!-- Persistent HUD Overlay -->
+  <div id="hud-controls" role="toolbar" aria-label="Controls">
+    <div class="hud-left">
+      <span class="brand-badge">ASCEND</span>
+    </div>
+    <div class="hud-right">
+      <button id="btn-unity" class="hud-btn" title="View Unity Formation" aria-label="Trigger Unity Formation">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+      </button>
+      <button id="btn-audio" class="hud-btn" title="Toggle Sound" aria-label="Toggle Audio Mute">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Apple Liquid Glass Profile Modal -->
+  <div id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-name">
+    <div class="glass-panel profile-card-content">
+      <span class="profile-tag">SHARED VISION</span>
+      <h2 id="profile-name" class="profile-name">Member Name</h2>
+      <p id="profile-course" class="profile-course">Course Name</p>
+
+      <div class="profile-vision-box">
+        <div class="profile-vision-label">FUTURE VISION</div>
+        <div id="profile-vision" class="profile-vision-text">"Future Vision Statement"</div>
+      </div>
+
+      <div id="profile-actions" class="profile-actions">
+        <!-- Dynamic WhatsApp, GitHub, LinkedIn, Back buttons -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Ending Screen Overlay -->
+  <div id="ending-overlay" role="region" aria-label="Ending Unity Screen">
+    <h1 class="ending-title">ASCEND</h1>
+    <p class="ending-tagline">Different Dreams. One Destination.</p>
+    <div class="ending-future">SEE YOU IN 2030.</div>
+    <button id="btn-restart" class="btn-begin show" style="margin-top: 36px;" aria-label="Restart Experience">Restart Experience</button>
+  </div>
+
+  <!-- App Entry Script -->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
